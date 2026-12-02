@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BUNKER — Onlayn Rol O‘yini</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0f17;
+      color: #e2e8f0;
+      background-image: radial-gradient(circle at 50% 0%, #1e293b 0%, #0b0f17 70%);
+      min-height: 100vh;
+    }
+    .glass-card {
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .hazard-stripe {
+      background: repeating-linear-gradient(
+        45deg,
+        #f59e0b,
+        #f59e0b 10px,
+        #111827 10px,
+        #111827 20px
+      );
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-500 selection:text-black">
+
+  <!-- Top Hazard Bar -->
+  <div class="h-1.5 w-full hazard-stripe"></div>
+
+  <div id="app" class="max-w-5xl mx-auto px-4 py-6">
+    <!-- Header -->
+    <header class="flex items-center justify-between mb-6 pb-4 border-b border-slate-800">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-extrabold text-xl">
+          ☢
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-white">BUNKER</h1>
+          <p class="text-xs text-slate-400">Kursdoshlar uchun jonli o‘yin</p>
+        </div>
+      </div>
+      <div id="room-badge" class="hidden items-center gap-2">
+        <span class="text-xs text-slate-400">Xona kodi:</span>
+        <button onclick="copyRoomCode()" class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-400 font-mono font-bold text-sm hover:bg-amber-500/25 transition" title="Nusxalash">
+          <span id="header-room-code">-----</span> 📋
+        </button>
+        <button onclick="leaveRoom()" class="px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs hover:bg-red-500/20">
+          Chiqish
+        </button>
+      </div>
+    </header>
+
+    <!-- SCREEN 1: LOBBY / LOGIN -->
+    <section id="screen-lobby" class="max-w-md mx-auto mt-8">
+      <div class="glass-card rounded-2xl p-6 shadow-2xl">
+        <h2 class="text-lg font-bold text-white mb-1">O‘yinga kirish</h2>
+        <p class="text-sm text-slate-400 mb-5">Ismingizni yozing va yangi xona yarating yoki do‘stingiz bergan kodni kiriting.</p>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Ismingiz</label>
+            <input id="player-name" type="text" placeholder="Masalan: Nodirbek" maxlength="20"
+              class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <div class="pt-2">
+            <button onclick="createRoom()" class="w-full py-3.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-amber-500/20">
+              + Yangi xona yaratish (Boshlovchi)
+            </button>
+          </div>
+
+          <div class="relative flex py-2 items-center">
+            <div class="flex-grow border-t border-slate-800"></div>
+            <span class="flex-shrink mx-3 text-xs text-slate-500 uppercase">yoki mavjud xonaga</span>
+            <div class="flex-grow border-t border-slate-800"></div>
+          </div>
+
+          <div class="flex gap-2">
+            <input id="join-code" type="text" placeholder="XONA KODI" maxlength="5"
+              class="w-1/2 px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white font-mono uppercase tracking-widest text-center placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+            <button onclick="joinRoom()" class="w-1/2 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-semibold text-sm transition">
+              Qo‘shilish →
+            </button>
+          </div>
+        </div>
+        <p id="lobby-error" class="mt-3 text-xs text-red-400 text-center hidden"></p>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: WAITING ROOM -->
+    <section id="screen-waiting" class="hidden max-w-lg mx-auto">
+      <div class="glass-card rounded-2xl p-6 shadow-2xl">
+        <div class="text-center mb-6">
+          <span class="inline-block px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold mb-2">
+            KUTISH XONASI
+          </span>
+          <h2 class="text-2xl font-extrabold text-white tracking-wider font-mono" id="wait-room-code">-----</h2>
+          <p class="text-xs text-slate-400 mt-1">Kursdoshlaringiz shu kod orqali o‘z telefonidan kirsin</p>
+        </div>
+
+        <div class="mb-6">
+          <div class="flex justify-between items-center mb-2">
+            <span class="text-xs font-semibold text-slate-400 uppercase">Ulangan o‘yinchilar (<span id="player-count">0</span>)</span>
+            <span class="text-xs text-emerald-400 animate-pulse">● Jonli</span>
+          </div>
+          <div id="waiting-players-list" class="space-y-2"></div>
+        </div>
+
+        <div id="host-controls" class="hidden pt-4 border-t border-slate-800">
+          <button onclick="startGame()" class="w-full py-3.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition shadow-lg shadow-emerald-500/20">
+            O‘YINNI BOSHLASH VA KARTA TARQATISH 🚀
+          </button>
+          <p class="text-[11px] text-slate-400 text-center mt-2">Kamida 2 kishi bo‘lishi tavsiya etiladi (ideal: 5–12 kishi)</p>
+        </div>
+        <div id="guest-wait-msg" class="hidden pt-4 border-t border-slate-800 text-center text-sm text-slate-400">
+          Xona yaratuvchisi o‘yinni boshlashini kuting...
+        </div>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: ACTIVE GAME -->
+    <section id="screen-game" class="hidden space-y-6">
+      <!-- Catastrophe & Bunker Info -->
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="glass-card rounded-2xl p-5 border-l-4 border-l-red-500">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-red-400">⚠️ Global Falokat</span>
+            <span id="bunker-seats-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">
+              Bunkerdagi joy: 0 / 0
+            </span>
+          </div>
+          <h3 id="catastrophe-title" class="text-base font-bold text-white mb-1">...</h3>
+          <p id="catastrophe-desc" class="text-xs text-slate-300 leading-relaxed">...</p>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5 border-l-4 border-l-emerald-500">
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 block mb-2">🛡️ Bunker Holati</span>
+          <h3 id="bunker-title" class="text-base font-bold text-white mb-1">...</h3>
+          <p id="bunker-desc" class="text-xs text-slate-300 leading-relaxed">...</p>
+        </div>
+      </div>
+
+      <!-- MY SECRET CARDS -->
+      <div class="glass-card rounded-2xl p-5 border border-amber-500/30">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-extrabold text-amber-400 flex items-center gap-2">
+              🔒 SIZNING SHAXSIY KARTALARINGIZ
+            </h2>
+            <p class="text-xs text-slate-400">Bularni faqat siz ko‘rasiz. Navbatingiz kelganda kerakli kartani ommaviy oching.</p>
+          </div>
+          <span id="my-status-badge" class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">
+            O‘yindasiz
+          </span>
+        </div>
+
+        <div id="my-cards-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- PUBLIC TABLE (ALL PLAYERS) -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-extrabold text-white">🌍 UMUMIY STOL (Ochilgan kartalar)</h2>
+          <button id="btn-new-round" onclick="resetGameToLobby()" class="hidden px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700">
+            🔄 Yangi o‘yin boshlash
+          </button>
+        </div>
+        <div id="public-players-grid" class="grid md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Firebase SDK (Compat for simple single-file usage) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    // =========================================================================
+    // SHU YERGA O'Z FIREBASE REALTIME DATABASE MANZILINGIZNI QO'YING:
+    // Masalan: "https://bunker-oyini-default-rtdb.firebaseio.com"
+    // =========================================================================
+    const FIREBASE_DB_URL = "https://bunker-uz-cbc92-default-rtdb.firebaseio.com";
+
+    // Baza ma'lumotlari (O'zbek tilida)
+    const DATA = {
+      catastrophes: [
+        { title: "Yadroviy qish", desc: "Global urushdan so‘ng atmosferani chang qopladi. Tashqarida harorat -45°C, quyosh nuri yo‘q, radiatsiya darajasi yuqori. Bunkerdan 2 yil chiqib bo‘lmaydi." },
+        { title: "Noma’lum zamburug‘ pandemiyasi", desc: "Havo orqali yuqadigan sporalar inson asab tizimini falaj qilmoqda. Tashqarida faqat maxsus filtrlarsiz 10 daqiqa yashash mumkin. Muddat: 1.5 yil." },
+        { title: "Quyosh chaqnashi va magnit bo‘roni", desc: "Barcha elektronika va elektr tarmoqlari ishdan chiqdi. Yer yuzida tartibsizlik va ocharchilik hukmron. Bunkerdagi avtonom generator 1 yil chidaydi." },
+        { title: "Global suv toshqini", desc: "Muzliklarning keskin erishi natijasida quruqlikning 85% qismi suv ostida qoldi. Bunker tog‘ cho‘qqisida joylashgan, yordam kelguncha 2 yil kutish kerak." },
+        { title: "Sun’iy intellekt qo‘zg‘oloni", desc: "Harbiy dronlar va avtomatlashgan tizimlar odamlarga qarshi ishlamoqda. Bunker yer ostida 40 metr chuqurlikda joylashgan. Muddat: 1 yil." }
+      ],
+      bunkers: [
+        { title: "Sobiq harbiy laboratoriya", desc: "Maydoni 250 m². Kuchli havo filtrlari va tibbiy bo‘lim bor, lekin oziq-ovqat zaxirasi faqat 8 oyga yetadi — issiqxona tashkil qilish shart." },
+        { title: "Zamonaviy elit boshpana", desc: "Maydoni 400 m². Oziq-ovqat va suv 2 yilga bemalol yetadi, ammo suv tozalash nasosi buzilgan va dori-darmon deyarli yo‘q." },
+        { title: "Metro tunnelidagi maxfiy blok", desc: "Maydoni 180 m². Zax va tor joy. Qurol-yarog‘ ombori va ustaxona bor, lekin elektr generatori tez-tez o‘chib qoladi." },
+        { title: "Yerosti botanika stansiyasi", desc: "Maydoni 300 m². Minglab o‘simlik urug‘lari va quyosh lampalari bor, ammo tashqi eshik qulfi shikastlangan — ta’mirlash kerak." }
+      ],
+      professions: [
+        "Xirurg-shifokor", "Harbiy muhandis", "Agronom-botanik", "Oshpaz", "Dasturchi-kiberxavfsizlik mutaxassisi",
+        "Psixolog", "Elektrik-mexanik", "O‘t o‘chiruvchi-qutqaruvchi", "Kimyogar", "Boshlang‘ich sinf o‘qituvchisi",
+        "TikTok bloger", "Advokat", "Quruvchi-payvandchi", "Veterinar", "Santexnik",
+        "Musiqachi (gitarachi)", "Politsiya tergovchisi", "Sartarosh", "Biolog-virusolog", "Avtomexanik",
+        "Iqtisodchi-buxgalter", "Sport murabbiyi", "Tish shifokori (Stomatolog)", "Tarjimon"
+      ],
+      biology: [
+        "Erkak, 24 yosh", "Ayol, 22 yosh", "Erkak, 35 yosh", "Ayol, 29 yosh",
+        "Erkak, 48 yosh", "Ayol, 41 yosh", "Erkak, 62 yosh (tajribali)", "Ayol, 19 yosh",
+        "Erkak, 31 yosh (bepusht)", "Ayol, 27 yosh (homilador, 3 oylik)", "Erkak, 26 yosh", "Ayol, 33 yosh"
+      ],
+      health: [
+        "Mutlaqo sog‘lom", "Mutlaqo sog‘lom", "Astma (ingalyator kerak)", "Ko‘zi yaxshi ko‘rmaydi (-5 ko‘zoynak)",
+        "Qandli diabet", "Yurak yetishmovchiligi (og‘ir ish mumkin emas)", "Changga kuchli allergiya",
+        "O‘ng qo‘li singan (gipsda)", "Uyqusizlik (insomniya)", "Yuqori qon bosimi",
+        "Ideal immunitet", "Bel churrasi (og‘ir ko‘tara olmaydi)"
+      ],
+      phobias: [
+        "Fobiyasi yo‘q", "Klaustrofobiya (tor joydan qo‘rqadi)", "Qorong‘ulikdan qo‘rqadi",
+        "Qon ko‘rsa hushidan ketadi", "O‘rgimchak va hasharotlardan vahimaga tushadi",
+        "Yolg‘izlikdan qo‘rqadi", "Bakteriya va kirdan qo‘rqadi (mizofobiya)", "Olovdan qo‘rqadi",
+        "Baland ovozlardan qo‘rqadi", "Fobiyasi yo‘q"
+      ],
+      traits: [
+        "Xotirjam va vazmin", "Liderlik qobiliyati kuchli", "Jizzaki va tez jahli chiqadi",
+        "Juda hazilkash (kayfiyatni ko‘taradi)", "Xudbin (faqat o‘zini o‘ylaydi)", "Mehribon va g‘amxo‘r",
+        "Shubhalanuvchi (paranoik)", "Muzokara ustasi", "Dangasa", "Qat’iyatli va jasur",
+        "Yolg‘onchi (ishonish qiyin)", "Strategik fikrlaydi"
+      ],
+      hobbies: [
+        "Ovchilik va qurol otish", "Birinchi tibbiy yordam ko‘rsatish", "Elektronika ta’mirlash",
+        "Qo‘l jangi ustasi", "O‘simlik va qo‘ziqorinlarni ajrata oladi", "Tikuvchilik va to‘qish",
+        "Shaxmat va mantiqiy o‘yinlar", "Radiotexnika va aloqa", "Pazandalik (har narsadan ovqat qiladi)",
+        "Hech qanday foydali hobbisi yo‘q", "Yoga va meditatsiya", "Duradgorlik"
+      ],
+      luggage: [
+        "Katta tibbiy aptechka", "Asbob-uskunalar chamadoni", "20 litr toza ichimlik suvi",
+        "Sabzavot urug‘lari to‘plami", "Ov miltig‘i va 15 ta o‘q", "Ratsiya va batareykalar",
+        "3 blok sigaret (almashish uchun)", "Shaxmat va o‘yin kartalari", "Filtrli gazniqob (protivogaz)",
+        "Bir quti shokolad", "Kichkina quyosh paneli", "Bo‘sh ryukzak",
+        "Kimyoviy suv tozalash tabletkalari", "Gitarа"
+      ],
+      specials: [
+        "MAXSUS: Istalgan bir o‘yinchining ochilgan kasbini yangisiga almashtirish",
+        "MAXSUS: Bu raundda o‘zingizga qarshi berilgan 1 ta ovozni bekor qilish",
+        "MAXSUS: Qo‘shni o‘yinchining yopiq 1 ta kartasini majburan ochtirish",
+        "MAXSUS: O‘z sog‘lig‘ingizni 'Mutlaqo sog‘lom' ga o‘zgartirish",
+        "MAXSUS: Istalgan o‘yinchi bilan bagajingizni almashtirish",
+        "MAXSUS: Keyingi ovoz berishda sizning ovozingiz 2 ta hisoblanadi",
+        "MAXSUS: Biror o‘yinchining fobiyasini olib tashlash",
+        "MAXSUS: Barcha o‘yinchilarning bagajini aralashtirib qayta tarqatish"
+      ]
+    };
+
+    const CARD_LABELS = {
+      profession: "Kasbi",
+      biology: "Biologiya",
+      health: "Salomatligi",
+      phobia: "Fobiyasi",
+      trait: "Xarakteri",
+      hobby: "Ko‘nikma / Hobbi",
+      luggage: "Bagaj",
+      special: "Maxsus karta"
+    };
+
+    let db = null;
+    let currentRoom = null;
+    let myId = localStorage.getItem("bunker_player_id") || ("p_" + Math.random().toString(36).substring(2, 10));
+    localStorage.setItem("bunker_player_id", myId);
+    let roomRef = null;
+
+    // Firebase ishga tushirish
+    function initFirebase() {
+      if (!FIREBASE_DB_URL || FIREBASE_DB_URL.includes("SIZNING_FIREBASE_URL")) {
+        showError("Diqqat! Kod ichidagi FIREBASE_DB_URL o‘zgaruvchisiga o‘z Firebase manzilingizni kiriting.");
+        return false;
+      }
+      if (!firebase.apps.length) {
+        firebase.initializeApp({ databaseURL: FIREBASE_DB_URL });
+      }
+      db = firebase.database();
+      return true;
+    }
+
+    function showError(msg) {
+      const el = document.getElementById("lobby-error");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function generateRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function generateCharacter() {
+      return {
+        profession: { value: pickRandom(DATA.professions), revealed: false },
+        biology: { value: pickRandom(DATA.biology), revealed: false },
+        health: { value: pickRandom(DATA.health), revealed: false },
+        phobia: { value: pickRandom(DATA.phobias), revealed: false },
+        trait: { value: pickRandom(DATA.traits), revealed: false },
+        hobby: { value: pickRandom(DATA.hobbies), revealed: false },
+        luggage: { value: pickRandom(DATA.luggage), revealed: false },
+        special: { value: pickRandom(DATA.specials), revealed: false }
+      };
+    }
+
+    async function createRoom() {
+      if (!initFirebase()) return;
+      const name = document.getElementById("player-name").value.trim();
+      if (!name) return showError("Iltimos, avval ismingizni kiriting!");
+
+      const code = generateRoomCode();
+      const roomData = {
+        code: code,
+        hostId: myId,
+        status: "waiting",
+        createdAt: Date.now(),
+        players: {
+          [myId]: {
+            id: myId,
+            name: name,
+            exiled: false,
+            joinedAt: Date.now()
+          }
+        }
+      };
+
+      await db.ref("rooms/" + code).set(roomData);
+      enterRoom(code);
+    }
+
+    async function joinRoom() {
+      if (!initFirebase()) return;
+      const name = document.getElementById("player-name").value.trim();
+      const code = document.getElementById("join-code").value.trim().toUpperCase();
+
+      if (!name) return showError("Iltimos, avval ismingizni kiriting!");
+      if (code.length < 4) return showError("Xona kodini to‘g‘ri kiriting!");
+
+      const snap = await db.ref("rooms/" + code).once("value");
+      if (!snap.exists()) return showError("Bunday xona topilmadi! Kodni tekshiring.");
+
+      const room = snap.val();
+      if (room.status !== "waiting" && (!room.players || !room.players[myId])) {
+        return showError("Bu xonada o‘yin allaqachon boshlangan!");
+      }
+
+      if (!room.players || !room.players[myId]) {
+        await db.ref(`rooms/${code}/players/${myId}`).set({
+          id: myId,
+          name: name,
+          exiled: false,
+          joinedAt: Date.now()
+        });
+      }
+
+      enterRoom(code);
+    }
+
+    function enterRoom(code) {
+      currentRoom = code;
+      document.getElementById("lobby-error").classList.add("hidden");
+      document.getElementById("screen-lobby").classList.add("hidden");
+      document.getElementById("room-badge").classList.remove("hidden");
+      document.getElementById("room-badge").classList.add("flex");
+      document.getElementById("header-room-code").textContent = code;
+      document.getElementById("wait-room-code").textContent = code;
+
+      if (roomRef) roomRef.off();
+      roomRef = db.ref("rooms/" + code);
+      roomRef.on("value", (snapshot) => {
+        const data = snapshot.val();
+        if (!data) {
+          leaveRoom();
+          return;
+        }
+        renderRoom(data);
+      });
+    }
+
+    function leaveRoom() {
+      if (roomRef) roomRef.off();
+      currentRoom = null;
+      document.getElementById("room-badge").classList.add("hidden");
+      document.getElementById("room-badge").classList.remove("flex");
+      document.getElementById("screen-waiting").classList.add("hidden");
+      document.getElementById("screen-game").classList.add("hidden");
+      document.getElementById("screen-lobby").classList.remove("hidden");
+    }
+
+    function copyRoomCode() {
+      if (!currentRoom) return;
+      navigator.clipboard.writeText(currentRoom);
+      alert("Xona kodi nusxalandi: " + currentRoom);
+    }
+
+    async function startGame() {
+      const snap = await db.ref("rooms/" + currentRoom).once("value");
+      const room = snap.val();
+      if (!room || !room.players) return;
+
+      const players = room.players;
+      const playerIds = Object.keys(players);
+      const seats = Math.max(1, Math.floor(playerIds.length / 2));
+
+      const updatedPlayers = {};
+      playerIds.forEach(pid => {
+        updatedPlayers[pid] = {
+          ...players[pid],
+          exiled: false,
+          cards: generateCharacter()
+        };
+      });
+
+      await db.ref("rooms/" + currentRoom).update({
+        status: "playing",
+        catastrophe: pickRandom(DATA.catastrophes),
+        bunker: pickRandom(DATA.bunkers),
+        seats: seats,
+        players: updatedPlayers
+      });
+    }
+
+    async function revealMyCard(cardKey) {
+      if (!currentRoom) return;
+      await db.ref(`rooms/${currentRoom}/players/${myId}/cards/${cardKey}/revealed`).set(true);
+    }
+
+    async function toggleExile(targetPlayerId, currentState) {
+      if (!currentRoom) return;
+      await db.ref(`rooms/${currentRoom}/players/${targetPlayerId}/exiled`).set(!currentState);
+    }
+
+    async function resetGameToLobby() {
+      if (!currentRoom) return;
+      await db.ref(`rooms/${currentRoom}/status`).set("waiting");
+    }
+
+    function renderRoom(room) {
+      const isHost = room.hostId === myId;
+      const playersList = Object.values(room.players || {}).sort((a, b) => a.joinedAt - b.joinedAt);
+
+      if (room.status === "waiting") {
+        document.getElementById("screen-waiting").classList.remove("hidden");
+        document.getElementById("screen-game").classList.add("hidden");
+        document.getElementById("player-count").textContent = playersList.length;
+
+        const listEl = document.getElementById("waiting-players-list");
+        listEl.innerHTML = playersList.map((p, idx) => `
+          <div class="flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+            <div class="flex items-center gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+              <span class="text-sm font-medium text-white">${escapeHtml(p.name)}</span>
+              ${p.id === myId ? '<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Siz</span>' : ''}
+            </div>
+            ${p.id === room.hostId ? '<span class="text-xs text-amber-400 font-semibold">👑 Boshlovchi</span>' : ''}
+          </div>
+        `).join("");
+
+        if (isHost) {
+          document.getElementById("host-controls").classList.remove("hidden");
+          document.getElementById("guest-wait-msg").classList.add("hidden");
+        } else {
+          document.getElementById("host-controls").classList.add("hidden");
+          document.getElementById("guest-wait-msg").classList.remove("hidden");
+        }
+        return;
+      }
+
+      // PLAYING STATE
+      document.getElementById("screen-waiting").classList.add("hidden");
+      document.getElementById("screen-game").classList.remove("hidden");
+
+      const activeCount = playersList.filter(p => !p.exiled).length;
+      document.getElementById("bunker-seats-badge").textContent = `Bunkerdagi joy: ${room.seats} (Qolganlar: ${activeCount})`;
+      document.getElementById("catastrophe-title").textContent = room.catastrophe.title;
+      document.getElementById("catastrophe-desc").textContent = room.catastrophe.desc;
+      document.getElementById("bunker-title").textContent = room.bunker.title;
+      document.getElementById("bunker-desc").textContent = room.bunker.desc;
+
+      if (isHost) {
+        document.getElementById("btn-new-round").classList.remove("hidden");
+      } else {
+        document.getElementById("btn-new-round").classList.add("hidden");
+      }
+
+      // Render My Secret Cards
+      const me = room.players[myId];
+      const myCardsGrid = document.getElementById("my-cards-grid");
+      const myStatusBadge = document.getElementById("my-status-badge");
+
+      if (me && me.cards) {
+        if (me.exiled) {
+          myStatusBadge.textContent = "❌ Bunkerdan chetlatilgansiz";
+          myStatusBadge.className = "px-3 py-1 rounded-full bg-red-500/20 text-red-400 text-xs font-bold";
+        } else {
+          myStatusBadge.textContent = "✅ O‘yindasiz";
+          myStatusBadge.className = "px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold";
+        }
+
+        const keys = ["profession", "biology", "health", "phobia", "trait", "hobby", "luggage", "special"];
+        myCardsGrid.innerHTML = keys.map(key => {
+          const card = me.cards[key];
+          const isSpecial = key === "special";
+          return `
+            <div class="p-3.5 rounded-xl border ${card.revealed ? 'bg-slate-900/50 border-emerald-500/30' : (isSpecial ? 'bg-purple-950/30 border-purple-500/40' : 'bg-slate-900 border-slate-700')} flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] font-bold uppercase tracking-wider ${isSpecial ? 'text-purple-400' : 'text-slate-400'}">${CARD_LABELS[key]}</span>
+                  ${card.revealed
+                    ? '<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold">Ochiq</span>'
+                    : '<span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 font-semibold">Yashirin</span>'}
+                </div>
+                <p class="text-sm font-semibold text-white mb-3">${escapeHtml(card.value)}</p>
+              </div>
+              ${card.revealed
+                ? '<div class="text-xs text-slate-500 text-center py-1.5">Hamma ko‘rmoqda</div>'
+                : `<button onclick="revealMyCard('${key}')" class="w-full py-2 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
+                    👁 Ommaviy ochish
+                   </button>`}
+            </div>
+          `;
+        }).join("");
+      }
+
+      // Render Public Table
+      const publicGrid = document.getElementById("public-players-grid");
+      const keys = ["profession", "biology", "health", "phobia", "trait", "hobby", "luggage", "special"];
+
+      publicGrid.innerHTML = playersList.map(p => {
+        const cardsHtml = keys.map(key => {
+          const c = p.cards ? p.cards[key] : null;
+          if (!c) return "";
+          return `
+            <div class="flex justify-between items-start py-1.5 border-b border-slate-800/70 last:border-0 text-xs">
+              <span class="text-slate-400 font-medium">${CARD_LABELS[key]}:</span>
+              ${c.revealed
+                ? `<span class="text-white font-semibold text-right max-w-[65%]">${escapeHtml(c.value)}</span>`
+                : `<span class="text-slate-600 italic">??? (Yopiq)</span>`}
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="glass-card rounded-2xl p-4 transition ${p.exiled ? 'opacity-50 border-red-500/30 bg-red-950/10' : ''}">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-800">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-base ${p.exiled ? 'line-through text-red-400' : 'text-white'}">${escapeHtml(p.name)}</span>
+                ${p.id === myId ? '<span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Siz</span>' : ''}
+                ${p.exiled ? '<span class="text-[10px] px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-bold">SURGUN</span>' : ''}
+              </div>
+              ${isHost ? `
+                <button onclick="toggleExile('${p.id}', ${!!p.exiled})" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${p.exiled ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20' : 'bg-red-500/10 border-red-500/30 text-red-400 hover:bg-red-500/20'}">
+                  ${p.exiled ? 'Qaytarish' : 'Chetlatish'}
+                </button>
+              ` : ''}
+            </div>
+            <div>${cardsHtml}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function escapeHtml(text) {
+      if (!text) return "";
+      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
